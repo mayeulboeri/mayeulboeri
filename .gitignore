@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+.ruff_cache/
+.env*
+
+# Cartes générées et commitées uniquement par la CI (.github/workflows/cards.yml)
+assets/*.svg
