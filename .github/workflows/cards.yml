@@ -1,0 +1,56 @@
+name: cartes
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/cards.py
+      - assets/languages.json
+      - .github/workflows/cards.yml
+  schedule:
+    - cron: "17 4 * * 1" # lundi 04:17 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: cartes
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # push des SVG régénérés
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Générer les cartes
+        env:
+          # Un fine-grained PAT par propriétaire (compte + chaque org), lecture seule
+          # « Metadata », une ligne par jeton.
+          STATS_TOKENS: ${{ secrets.STATS_TOKENS }}
+          # Jeton d'accès personnel gitlab.com, scope read_api uniquement.
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: python3 scripts/cards.py
+
+      # Les SVG sont ignorés par .gitignore : seule la CI les ajoute (-f).
+      # Un push fait avec GITHUB_TOKEN ne relance pas ce workflow : pas de boucle.
+      - name: Publier si changement
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -f assets
+          if git diff --cached --quiet; then
+            echo "Cartes inchangées."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "chore(cartes): mise à jour hebdomadaire"
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git pull --rebase "$remote" main
+          git push "$remote" HEAD:main
