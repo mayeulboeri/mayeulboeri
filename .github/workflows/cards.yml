@@ -22,7 +22,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: write # push des SVG régénérés
+      contents: write # push de la branche des SVG
+      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,9 +49,13 @@ jobs:
             echo "Cartes inchangées."
             exit 0
           fi
+          branch="chore/cartes-$(date +%F)"
+          git switch -c "$branch"
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit -m "chore(cartes): mise à jour hebdomadaire"
           remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git pull --rebase "$remote" main
-          git push "$remote" HEAD:main
+          git push "$remote" "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "chore(cartes): mise à jour hebdomadaire" --body "Mise à jour automatique."
+          gh pr merge "$branch" --merge --delete-branch
